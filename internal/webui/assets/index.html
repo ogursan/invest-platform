@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="ru">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Инвест-пул — кабинет</title><link rel="stylesheet" href="/assets/cabinet.css"><script src="/assets/cabinet.js" defer></script></head>
+<body>
+<header class="topbar"><a class="brand" href="/">Инвест-пул<span>Решения для регионов</span></a><span class="demo">Демонстрационный кабинет</span></header>
+<main>
+<section class="intro"><div><p class="eyebrow">От проблемы к результату</p><h1>Инвестиции с прозрачным результатом</h1><p>Регион, технология, экспертиза и капитал в одном процессе. Прибыль распределяется автоматически.</p></div><div class="identity"><label for="user-select">Текущий пользователь</label><select id="user-select" disabled><option>Загрузка пользователей…</option></select><p id="role-description" class="muted">Выберите роль через сидового пользователя.</p></div></section>
+<div class="toolbar"><p>Все суммы — в целых минорных единицах.</p><button id="refresh" type="button" class="secondary" disabled>Обновить данные</button></div>
+<p id="notice" role="status" aria-live="polite" hidden></p><p id="error" role="alert" hidden></p>
+<div id="workspace" aria-busy="true"><p class="empty">Загрузка кабинета…</p></div>
+<noscript><p class="error">Для кабинета нужен JavaScript. Включите его и обновите страницу.</p></noscript>
+<footer>Демо-аутентификация: переключатель даёт доступ от имени выбранного пользователя. Начисления — записи в системе, без реальных переводов.</footer>
+</main>
+</body></html>

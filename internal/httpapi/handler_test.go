@@ -84,7 +84,6 @@ func TestAuthenticationAndRoutingErrors(t *testing.T) {
 		{"public method requires auth", "POST", "/api/users", "", "", 401, "unauthenticated"},
 		{"method rejected", "POST", "/api/me", "region-1", "region", 405, "method_not_allowed"},
 		{"head rejected", "HEAD", "/api/me", "region-1", "region", 405, "method_not_allowed"},
-		{"root not implemented", "GET", "/", "", "", 404, "not_found"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := request(h, tc.method, tc.path, tc.id, tc.role)
