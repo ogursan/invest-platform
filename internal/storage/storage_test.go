@@ -54,7 +54,7 @@ func TestMigrationsSeedsAndPersistence(t *testing.T) {
 		t.Fatalf("seed overwritten or data lost on reopen: %+v, %v", user, err)
 	}
 	var count int
-	if err := store.db.QueryRow("SELECT count(*) FROM schema_migrations").Scan(&count); err != nil || count != 2 {
+	if err := store.db.QueryRow("SELECT count(*) FROM schema_migrations").Scan(&count); err != nil || count != 3 {
 		t.Fatalf("migration count = %d, err = %v", count, err)
 	}
 	if err := store.db.QueryRow("SELECT count(*) FROM users").Scan(&count); err != nil || count != 7 {
