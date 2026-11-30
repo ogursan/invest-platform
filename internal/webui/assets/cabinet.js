@@ -26,6 +26,30 @@
   function button(text, fn, cls = "secondary") {
     const node = el("button", text, cls); node.type = "button"; node.addEventListener("click", fn); return node;
   }
+  let textID = 0;
+  function expandableText(title, description) {
+    const node = el("div", undefined, "expandable-text");
+    const preview = el("div", undefined, "text-preview"); preview.id = "text-preview-" + ++textID;
+    title.classList.add("preview-title"); description.classList.add("preview-description");
+    preview.append(title, description);
+    const toggle = button("Подробнее", () => {
+      const expanded = toggle.getAttribute("aria-expanded") !== "true";
+      node.classList.toggle("expanded", expanded);
+      toggle.setAttribute("aria-expanded", String(expanded));
+      toggle.textContent = expanded ? "Свернуть" : "Подробнее";
+      updateTextPreviews();
+    }, "text-toggle");
+    toggle.setAttribute("aria-expanded", "false"); toggle.setAttribute("aria-controls", preview.id);
+    toggle.hidden = true; node.append(preview, toggle); return node;
+  }
+  function updateTextPreviews() {
+    document.querySelectorAll(".expandable-text:not(.expanded)").forEach((node) => {
+      node.querySelector(".text-toggle").hidden = !Array.from(node.querySelector(".text-preview").children)
+        .some((part) => part.scrollHeight > part.clientHeight + 1);
+    });
+  }
+  // Recheck wrapping after viewport changes; short texts need no disclosure control.
+  new ResizeObserver(updateTextPreviews).observe($("workspace"));
   function section(title, subtitle) {
     const node = el("section", undefined, "section"); node.append(el("h2", title));
     if (subtitle) node.append(el("p", subtitle, "muted")); return node;
@@ -147,13 +171,13 @@
     const cards = el("div", undefined, "cards");
     for (const problem of problems) {
       const card = el("article", undefined, "card"); card.dataset.problemId = problem.id;
-      card.append(badge(problem.status), el("h3", problem.title), el("p", problem.description, "description"));
+      card.append(badge(problem.status), expandableText(el("h3", problem.title), el("p", problem.description, "description")));
       const list = solutions.get(problem.id) || [];
       card.append(el("h4", "Решения"));
       if (!list.length) empty(card, actor.role === "technologist" ? "Ваших решений пока нет." : "Решений пока нет.");
       for (const solution of list) {
         const row = el("div", undefined, "solution");
-        row.append(el("strong", solution.title), badge(solution.status), el("p", solution.description, "description"));
+        row.append(badge(solution.status), expandableText(el("strong", solution.title), el("p", solution.description, "description")));
         if (actor.role === "expert" && problem.status === "published") {
           const confirm = button("Подтвердить матч", () => mutate(row, () => post("/api/problems/" + encodeURIComponent(problem.id) + "/matches", {solution_id: solution.id}, actor)), "");
           row.append(confirm);
@@ -194,7 +218,7 @@
     const cards = el("div", undefined, "cards");
     for (const pool of pools) {
       const card = el("article", undefined, "card"); card.dataset.poolId = pool.id;
-      card.append(badge(pool.status), el("h3", pool.problem_title), el("p", pool.solution_title, "muted"));
+      card.append(badge(pool.status), expandableText(el("h3", pool.problem_title), el("p", pool.solution_title, "muted")));
       const metrics = el("div", undefined, "metrics"); metric(metrics, "Собрано", pool.funded_amount); metric(metrics, "Цель", pool.target_amount);
       metric(metrics, "Осталось", (BigInt(pool.target_amount) - BigInt(pool.funded_amount)).toString());
       if (pool.total_profit_amount !== undefined) metric(metrics, "Прибыль", pool.total_profit_amount);
@@ -252,6 +276,7 @@
       if (actor.role !== "investor") content.append(renderProblems(problems.items, new Map(solutionEntries), pools.items, actor));
       content.append(renderPools(pools.items, actor, epoch), renderEvents(events.items));
       $("workspace").replaceChildren(content);
+      updateTextPreviews();
     } catch (error) {
       if (epoch !== generation) return;
       message("error", error.message || "Не удалось связаться с сервером.");

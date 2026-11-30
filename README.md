@@ -56,6 +56,8 @@ curl -i "$BASE_URL/healthz"
 После запуска открой <http://127.0.0.1:8888/> (при другом `HOST_PORT` замени порт).
 Шаблон, JavaScript и CSS встроены в Go-сервис; Node.js для запуска кабинета не нужен.
 Все суммы вводятся **в минорных единицах**, целыми числами без пробелов и запятых.
+Длинные названия и описания показаны кратко; «Подробнее» раскрывает полный текст,
+«Свернуть» возвращает компактный вид. Формы действий остаются вне свёрнутого текста.
 
 - [ ] Выбери `region-1`, опубликуй проблему «Томская область, очистка воды»
   с описанием. Ожидается карточка опубликованной проблемы.
@@ -350,13 +352,22 @@ Compose; сам Go-сервис читает переменные окружен
 
 ## Автоматические проверки
 
-Для уже запущенного сервиса выполни независимую проверку API (нужен Python 3):
+Проверки создают технические записи, включая очень длинные тексты. Запускай их
+в отдельном Compose-проекте с собственным томом, чтобы не засорять кабинет.
+Порт 18099 должен быть свободен:
 
 ```sh
-python3 -B scripts/check-stage2.py --base-url "$BASE_URL"
-python3 -B scripts/check-stage3.py --base-url "$BASE_URL"
-python3 -B scripts/check-stage4.py --base-url "$BASE_URL"
-python3 -B scripts/check-stage5.py --base-url "$BASE_URL"
+export QA_BASE_URL=http://127.0.0.1:18099
+HOST_PORT=18099 docker-compose -p invest-qa up --build -d --wait
+```
+
+Затем выполни независимую проверку API (нужен Python 3):
+
+```sh
+python3 -B scripts/check-stage2.py --base-url "$QA_BASE_URL"
+python3 -B scripts/check-stage3.py --base-url "$QA_BASE_URL"
+python3 -B scripts/check-stage4.py --base-url "$QA_BASE_URL"
+python3 -B scripts/check-stage5.py --base-url "$QA_BASE_URL"
 ```
 
 Первый скрипт проверяет healthcheck, семь пользователей, заголовки и ошибки,
@@ -390,13 +401,24 @@ Playwright используется только тестом; установк�
 BROWSER_TEST_DIR="$(mktemp -d)"
 npm install --prefix "$BROWSER_TEST_DIR" playwright@1.65.1 --ignore-scripts --no-audit --no-fund
 PLAYWRIGHT_MODULE="$BROWSER_TEST_DIR/node_modules/playwright/index.mjs" \
-  node scripts/check-stage6.mjs --base-url "$BASE_URL"
+  node scripts/check-stage6.mjs --base-url "$QA_BASE_URL"
+PLAYWRIGHT_MODULE="$BROWSER_TEST_DIR/node_modules/playwright/index.mjs" \
+  node scripts/check-stage6-long-text.mjs --base-url "$QA_BASE_URL"
 ```
 
 Тест создаёт собственные записи в работающем сервисе и оставляет их в БД.
 Используй отдельную тестовую БД/Compose-проект, если демонстрационные данные
 нужно сохранить без тестовых записей. Для браузера в другом месте укажи
 `CHROME_EXECUTABLE=/полный/путь/к/браузеру`.
+
+После проверок можно удалить именно этот тестовый стенд вместе с его данными:
+
+```sh
+HOST_PORT=18099 docker-compose -p invest-qa down -v
+```
+
+Имя проекта `invest-qa` отделяет его от обычного кабинета; не убирай `-p invest-qa`
+из команды удаления тестового тома.
 
 ## Текущие ограничения
 

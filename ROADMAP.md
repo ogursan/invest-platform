@@ -3,11 +3,13 @@
 Статус на 2026-11-30: этапы 1–5 слиты в
 [PR #1](https://github.com/ogursan/invest-platform/pull/1),
 [PR #2](https://github.com/ogursan/invest-platform/pull/2),
-[PR #3](https://github.com/ogursan/invest-platform/pull/3) и
+[PR #3](https://github.com/ogursan/invest-platform/pull/3),
 [PR #4](https://github.com/ogursan/invest-platform/pull/4) и
 [PR #5](https://github.com/ogursan/invest-platform/pull/5). Подготовлен этап 6:
-кабинет с действиями по ролям; браузерный чеклист — в [README](README.md).
-Результат проверок — запись `CABINET-006` в [журнале](docs/agentic/DEVELOPMENT_LOG.md).
+кабинет с действиями по ролям в [PR #6](https://github.com/ogursan/invest-platform/pull/6);
+браузерный чеклист — в [README](README.md). После ручного просмотра добавлено
+сворачивание длинных текстов и поручена очистка тестовых данных.
+Результаты — записи `CABINET-006`/`CABINET-006-FIX` в [журнале](docs/agentic/DEVELOPMENT_LOG.md).
 Следующий продуктовый этап после его приёмки — 7, сквозная проверка и сдача.
 Сохранение этого плана — отдельный документационный этап, а не выполнение
 одного из семи продуктовых этапов ниже.
