@@ -6,3 +6,5 @@ __pycache__/
 !.env.example
 .worktrees/
 .agentic-local/
+/data/
+/bin/

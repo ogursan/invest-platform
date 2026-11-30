@@ -2,6 +2,7 @@
 
 Контракт этапа 1 для backend, frontend и QA. Это проектируемое поведение;
 реализация появляется на этапах 2–6 [роадмапа](../ROADMAP.md).
+Доступные на текущем этапе маршруты перечислены в [README](../README.md).
 [ARCHITECTURE.md](../ARCHITECTURE.md) описывает границы и причины решений.
 
 ## 1. Типы, пользователи и общие правила
@@ -127,6 +128,7 @@ outbox, глобального списка инвесторов или обхо
 | --- | --- | --- |
 | `GET /healthz` | `{"status":"ok"}` при доступной БД | Без авторизации; `503` при неготовности |
 | `GET /api/users` | Список `id, name, role` | Без авторизации, только сиды |
+| `GET /api/me` | `{id, name, role}` текущего пользователя | Любая роль, обязательная проверка auth-заголовков и сидовой записи |
 | `POST /api/problems` | `{title, description}` → `Problem` | region |
 | `GET /api/problems` | Список `Problem` | region/technologist/expert по разделу 3 |
 | `GET /api/problems/{id}` | `Problem` | Та же видимость |
@@ -155,6 +157,7 @@ UI получает созданный матч из ответа POST либо 
 | `401` | `unauthenticated` | Нет любого auth-заголовка или пользователь неизвестен |
 | `403` | `role_mismatch`, `forbidden` | Роль не совпала с сидом либо роль не допускается к операции |
 | `404` | `not_found` | Объект отсутствует или скрыт по владению/участию |
+| `405` | `method_not_allowed` | Метод не поддерживается маршрутом; заголовок `Allow` перечисляет допустимые методы |
 | `409` | `problem_already_matched`, `solution_problem_mismatch`, `match_not_confirmed`, `pool_already_exists`, `pool_closed`, `pool_target_exceeded`, `pool_not_funded`, `idempotency_conflict`, `amount_overflow` | Нарушение состояния, связей, повтор с иной суммой, переполнение накопленного итога |
 | `413` | `body_too_large` | Тело больше 64 KiB |
 | `415` | `unsupported_media_type` | POST без `Content-Type: application/json` |
