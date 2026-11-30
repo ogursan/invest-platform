@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/ogursan/invest-platform/internal/config"
+	"github.com/ogursan/invest-platform/internal/events"
 	"github.com/ogursan/invest-platform/internal/httpapi"
 	"github.com/ogursan/invest-platform/internal/storage"
 )
@@ -52,6 +53,17 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("listen on HTTP_ADDR: %w", err)
 	}
+	bus := &events.Bus{}
+	bus.Subscribe(store.RecordAudit)
+	dispatcher := &events.Dispatcher{Outbox: store, Bus: bus, Interval: 250 * time.Millisecond}
+	workerCtx, cancelWorker := context.WithCancel(context.Background())
+	workerDone := make(chan struct{})
+	go func() {
+		defer close(workerDone)
+		dispatcher.Run(workerCtx)
+	}()
+	// This defer runs before Store.Close on every exit, including Serve errors.
+	defer func() { cancelWorker(); <-workerDone }()
 	server := &http.Server{
 		Handler:           httpapi.New(store),
 		ReadHeaderTimeout: 5 * time.Second,
