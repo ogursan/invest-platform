@@ -289,7 +289,7 @@ class Checks:
                     "other technologist received selected solution event")
             own_problem_ids = {x["id"] for x in self.items("/api/problems")
                                if x["title"].startswith(self.marker)}
-            require(all(e["problem_id"] not in own_problem_ids
+            require(all(e.get("problem_id") not in own_problem_ids
                         for e in self.events(user="investor-1")),
                     "investor audit leaked this scenario’s problems")
             region_events = self.events(user="region-2")

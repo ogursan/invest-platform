@@ -81,7 +81,7 @@ func (s *Store) Events(ctx context.Context, actor User, problemID, poolID string
 		args = append(args, poolID)
 	}
 	if actor.Role == "investor" {
-		query += ` AND a.name = 'InvestmentAccepted' AND json_extract(a.envelope, '$.actor_id') = ?
+		query += ` AND ((a.name = 'InvestmentAccepted' AND json_extract(a.envelope, '$.actor_id') = ?) OR a.name = 'ProfitDistributed')
 			AND EXISTS (SELECT 1 FROM investments i WHERE i.pool_id = a.pool_id AND i.investor_id = ?)`
 		args = append(args, actor.ID, actor.ID)
 	}

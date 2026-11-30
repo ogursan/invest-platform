@@ -234,7 +234,13 @@ class Checks:
                 require(self.audit(pool["id"],user=user)==own and self.audit(problem=p["id"],user=user)==own,"investor filtered audit leak")
                 require(self.audit(pool["id"],p["id"],user)==own,"audit intersection")
                 global_events=self.audit(user=user)
-                require(all(e["name"]=="InvestmentAccepted" and e["actor_id"]==user and e["payload"]["investor_id"]==user for e in global_events),"global investor audit leak")
+                require(all(
+                    (e["name"]=="InvestmentAccepted" and set(e)==EVENT and e["actor_id"]==user
+                     and e["payload"]["investor_id"]==user)
+                    or (e["name"]=="ProfitDistributed" and set(e)==EVENT-{"actor_id","problem_id"}
+                        and set(e["payload"])=={"distribution_id","pool_id","investor_id","invested_amount","amount"}
+                        and e["payload"]["investor_id"]==user and e["payload"]["pool_id"]==e["pool_id"])
+                    for e in global_events),"global investor audit leak")
             require(self.audit(pool["id"],user="technologist-1")==[],"technologist financial leak")
             require(all(e["name"] in ("ProblemPublished","SolutionMatched") for e in self.audit(user="technologist-1")),"global technologist financial leak")
             require(all(e["problem_id"]!=p["id"] for e in self.audit(user="region-2")),"global region leak")

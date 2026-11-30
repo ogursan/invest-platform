@@ -21,6 +21,7 @@ type Pool struct {
 	TargetAmount, FundedAmount                     Money
 	Status, CreatedAt, ProblemTitle, SolutionTitle string
 	MyInvestedAmount                               Money
+	TotalProfitAmount, MyPayoutAmount              Money
 	matchStatus                                    string
 }
 
@@ -33,11 +34,11 @@ func (p Pool) Projection(actor User) map[string]any {
 	if actor.Role == "investor" {
 		if p.MyInvestedAmount > 0 {
 			result["my_invested_amount"] = p.MyInvestedAmount
-			result["my_payout_amount"] = Money(0)
+			result["my_payout_amount"] = p.MyPayoutAmount
 		}
 	} else {
 		result["match_id"], result["problem_id"], result["solution_id"], result["region_id"] = p.MatchID, p.ProblemID, p.SolutionID, p.RegionID
-		result["total_profit_amount"] = Money(0)
+		result["total_profit_amount"] = p.TotalProfitAmount
 	}
 	return result
 }
@@ -51,10 +52,12 @@ type Investment struct {
 	CreatedAt  string `json:"created_at"`
 }
 
-// The caller supplies the first argument (actor ID) for the personal aggregate.
+// The caller supplies actor ID twice for the personal investment/payout sums.
 const poolSelect = `SELECT p.id, p.match_id, m.problem_id, m.solution_id, problem.region_id,
 	p.target_amount, p.funded_amount, p.status, p.created_at, problem.title, solution.title,
-	COALESCE((SELECT SUM(i.amount) FROM investments i WHERE i.pool_id = p.id AND i.investor_id = ?), 0), m.status
+	COALESCE((SELECT SUM(i.amount) FROM investments i WHERE i.pool_id = p.id AND i.investor_id = ?), 0), m.status,
+	COALESCE((SELECT SUM(d.profit_amount) FROM distributions d WHERE d.pool_id = p.id), 0),
+	COALESCE((SELECT SUM(pay.amount) FROM payouts pay JOIN distributions d ON d.id = pay.distribution_id WHERE d.pool_id = p.id AND pay.investor_id = ?), 0)
 	FROM pools p JOIN matches m ON m.id = p.match_id
 	JOIN problems problem ON problem.id = m.problem_id JOIN solutions solution ON solution.id = m.solution_id`
 
@@ -77,7 +80,7 @@ func poolVisibility(actor User) (string, []any, error) {
 func scanPool(row scanner) (Pool, error) {
 	var p Pool
 	err := row.Scan(&p.ID, &p.MatchID, &p.ProblemID, &p.SolutionID, &p.RegionID,
-		&p.TargetAmount, &p.FundedAmount, &p.Status, &p.CreatedAt, &p.ProblemTitle, &p.SolutionTitle, &p.MyInvestedAmount, &p.matchStatus)
+		&p.TargetAmount, &p.FundedAmount, &p.Status, &p.CreatedAt, &p.ProblemTitle, &p.SolutionTitle, &p.MyInvestedAmount, &p.matchStatus, &p.TotalProfitAmount, &p.MyPayoutAmount)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Pool{}, ErrNotFound
 	}
@@ -93,7 +96,7 @@ func readPool(ctx context.Context, db rowQuerier, actor User, id string) (Pool, 
 	if err != nil {
 		return Pool{}, err
 	}
-	params := append([]any{actor.ID, id}, args...)
+	params := append([]any{actor.ID, actor.ID, id}, args...)
 	return scanPool(db.QueryRowContext(ctx, poolSelect+" WHERE p.id = ? AND "+visibility, params...))
 }
 
@@ -106,7 +109,7 @@ func (s *Store) Pools(ctx context.Context, actor User) ([]Pool, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.db.QueryContext(ctx, poolSelect+" WHERE "+visibility+" ORDER BY p.created_at, p.id", append([]any{actor.ID}, args...)...)
+	rows, err := s.db.QueryContext(ctx, poolSelect+" WHERE "+visibility+" ORDER BY p.created_at, p.id", append([]any{actor.ID, actor.ID}, args...)...)
 	if err != nil {
 		return nil, err
 	}

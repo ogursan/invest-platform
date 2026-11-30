@@ -220,6 +220,7 @@ func TestFundingHTTPValidation(t *testing.T) {
 	for _, endpoint := range []struct{ path, id, role, prefix, field string }{
 		{"/api/pools", "region-1", "region", `"match_id":"unknown",`, "target_amount"},
 		{"/api/pools/unknown/investments", "investor-1", "investor", "", "amount"},
+		{"/api/pools/unknown/profits", "region-1", "region", "", "amount"},
 	} {
 		for _, raw := range []string{`null`, `0`, `1`, `1.0`, `1e1`, `true`, `[]`, `{}`, `""`, `"0"`, `"00"`, `"01"`, `"+1"`, `"-1"`, `" 1"`, `"1 "`, `"1.0"`, `"1e3"`, `"１２"`, `"١"`, `"9223372036854775808"`} {
 			body := "{" + endpoint.prefix + `"` + endpoint.field + `":` + raw + "}"
@@ -258,13 +259,13 @@ func TestFundingHTTPValidation(t *testing.T) {
 func TestFundingHTTPRolesMethodsAndMaximum(t *testing.T) {
 	h, _ := testHandler(t)
 	for _, role := range []string{"region", "technologist", "expert", "investor"} {
-		for _, endpoint := range []struct{ path, allowed string }{{"/api/pools", "region"}, {"/api/pools/unknown/investments", "investor"}} {
+		for _, endpoint := range []struct{ path, allowed string }{{"/api/pools", "region"}, {"/api/pools/unknown/investments", "investor"}, {"/api/pools/unknown/profits", "region"}} {
 			if role != endpoint.allowed {
 				assertError(t, fundingRequest(h, endpoint.path, role+"-1", role, "{", ""), 403, "forbidden")
 			}
 		}
 	}
-	for _, tc := range []struct{ path, allow string }{{"/api/pools", "GET, POST"}, {"/api/pools/unknown", "GET"}, {"/api/pools/unknown/investments", "GET, POST"}} {
+	for _, tc := range []struct{ path, allow string }{{"/api/pools", "GET, POST"}, {"/api/pools/unknown", "GET"}, {"/api/pools/unknown/investments", "GET, POST"}, {"/api/pools/unknown/profits", "POST"}, {"/api/pools/unknown/distributions", "GET"}} {
 		w := request(h, "DELETE", tc.path, "expert-1", "expert")
 		assertError(t, w, 405, "method_not_allowed")
 		if w.Header().Get("Allow") != tc.allow {
