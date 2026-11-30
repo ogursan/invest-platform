@@ -300,7 +300,7 @@ func TestUpgradeStage2PreservesUsers(t *testing.T) {
 	if err != nil || user.Name != "Existing stage2 data" {
 		t.Fatalf("upgrade lost data: %+v %v", user, err)
 	}
-	countRows(t, s, "schema_migrations", 4)
+	countRows(t, s, "schema_migrations", 5)
 	newProblem(t, s)
 	countRows(t, s, "outbox", 1)
 }

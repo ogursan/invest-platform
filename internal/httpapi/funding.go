@@ -23,6 +23,10 @@ func (h *Handler) serveFunding(w http.ResponseWriter, r *http.Request) bool {
 			route, allow = "pool", "GET"
 		case len(parts) == 2 && parts[1] == "investments":
 			route, allow = "investments", "GET, POST"
+		case len(parts) == 2 && parts[1] == "profits":
+			route, allow = "profits", "POST"
+		case len(parts) == 2 && parts[1] == "distributions":
+			route, allow = "distributions", "GET"
 		default:
 			return false
 		}
@@ -35,7 +39,7 @@ func (h *Handler) serveFunding(w http.ResponseWriter, r *http.Request) bool {
 		return true
 	}
 	actor, _ := CurrentUser(r.Context())
-	if r.Method == http.MethodPost && (route == "pools" && actor.Role != "region" || route == "investments" && actor.Role != "investor") || route == "investments" && actor.Role == "technologist" {
+	if r.Method == http.MethodPost && ((route == "pools" || route == "profits") && actor.Role != "region" || route == "investments" && actor.Role != "investor") || (route == "investments" || route == "distributions") && actor.Role == "technologist" {
 		operationError(w, storage.ErrForbidden)
 		return true
 	}
@@ -70,7 +74,11 @@ func (h *Handler) serveFunding(w http.ResponseWriter, r *http.Request) bool {
 			result, err = pool.Projection(actor), createErr
 		} else {
 			var replay bool
-			result, replay, err = h.store.CreateInvestment(r.Context(), actor, id, amount, r.Header.Get("Idempotency-Key"))
+			if route == "profits" {
+				result, replay, err = h.store.CreateProfit(r.Context(), actor, id, amount, r.Header.Get("Idempotency-Key"))
+			} else {
+				result, replay, err = h.store.CreateInvestment(r.Context(), actor, id, amount, r.Header.Get("Idempotency-Key"))
+			}
 			if replay {
 				status = http.StatusOK
 			}
@@ -89,6 +97,13 @@ func (h *Handler) serveFunding(w http.ResponseWriter, r *http.Request) bool {
 			result, err = pool.Projection(actor), queryErr
 		case "investments":
 			items, queryErr := h.store.Investments(r.Context(), actor, id)
+			result, err = map[string]any{"items": items}, queryErr
+		case "distributions":
+			distributions, queryErr := h.store.Distributions(r.Context(), actor, id)
+			items := make([]any, 0, len(distributions))
+			for _, distribution := range distributions {
+				items = append(items, distribution.Projection(actor))
+			}
 			result, err = map[string]any{"items": items}, queryErr
 		}
 	}

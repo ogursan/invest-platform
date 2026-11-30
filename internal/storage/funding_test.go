@@ -376,7 +376,7 @@ func TestFundingOrderingAndUpgradeStage3(t *testing.T) {
 			t.Fatalf("upgrade changed %s: %v -> %v", query, before[n], after)
 		}
 	}
-	countRows(t, s, "schema_migrations", 4)
+	countRows(t, s, "schema_migrations", 5)
 	countRows(t, s, "problems", 1)
 	countRows(t, s, "solutions", 1)
 	countRows(t, s, "matches", 1)

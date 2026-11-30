@@ -86,7 +86,16 @@ func (h *Handler) serveMatching(w http.ResponseWriter, r *http.Request) bool {
 			items, queryErr := h.store.Solutions(r.Context(), actor, id)
 			result, err = map[string]any{"items": items}, queryErr
 		case "events":
-			items, queryErr := h.store.Events(r.Context(), actor, r.URL.Query().Get("problem_id"), r.URL.Query().Get("pool_id"))
+			audit, queryErr := h.store.Events(r.Context(), actor, r.URL.Query().Get("problem_id"), r.URL.Query().Get("pool_id"))
+			items := make([]any, 0, len(audit))
+			for _, event := range audit {
+				item, projectionErr := projectEvent(actor, event)
+				if projectionErr != nil {
+					queryErr = projectionErr
+					break
+				}
+				items = append(items, item)
+			}
 			result, err = map[string]any{"items": items}, queryErr
 		}
 	}
@@ -190,6 +199,10 @@ func operationError(w http.ResponseWriter, err error) {
 		writeError(w, 409, "pool_closed", "Набор пула закрыт")
 	case errors.Is(err, storage.ErrPoolTargetExceeded):
 		writeError(w, 409, "pool_target_exceeded", "Взнос превышает свободный остаток пула")
+	case errors.Is(err, storage.ErrPoolNotFunded):
+		writeError(w, 409, "pool_not_funded", "Пул ещё не набран")
+	case errors.Is(err, storage.ErrAmountOverflow):
+		writeError(w, 409, "amount_overflow", "Накопленная сумма превышает диапазон int64")
 	case errors.Is(err, storage.ErrIdempotencyConflict):
 		writeError(w, 409, "idempotency_conflict", "Ключ уже использован с другой суммой")
 	case storage.IsUnavailable(err):
