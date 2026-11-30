@@ -101,6 +101,14 @@ func (h *Handler) serveMatching(w http.ResponseWriter, r *http.Request) bool {
 // Read the entire bounded body first, so oversize input is consistently 413,
 // including trailing whitespace after an otherwise valid JSON value.
 func decodeStrings(w http.ResponseWriter, r *http.Request, fields []string) (map[string]string, bool) {
+	raw, ok := decodeObject(w, r, fields)
+	if !ok {
+		return nil, false
+	}
+	return validateStrings(w, raw, fields)
+}
+
+func decodeObject(w http.ResponseWriter, r *http.Request, fields []string) (map[string]json.RawMessage, bool) {
 	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || mediaType != "application/json" {
 		writeError(w, http.StatusUnsupportedMediaType, "unsupported_media_type", "Требуется Content-Type: application/json")
@@ -131,6 +139,10 @@ func decodeStrings(w http.ResponseWriter, r *http.Request, fields []string) (map
 			return nil, false
 		}
 	}
+	return raw, true
+}
+
+func validateStrings(w http.ResponseWriter, raw map[string]json.RawMessage, fields []string) (map[string]string, bool) {
 	result := make(map[string]string, len(fields))
 	for _, field := range fields {
 		value, exists := raw[field]
@@ -164,6 +176,22 @@ func operationError(w http.ResponseWriter, err error) {
 		writeError(w, 409, "problem_already_matched", "Матч проблемы уже подтверждён")
 	case errors.Is(err, storage.ErrSolutionMismatch):
 		writeError(w, 409, "solution_problem_mismatch", "Решение относится к другой проблеме")
+	case errors.Is(err, storage.ErrInvalidAmount):
+		writeError(w, 400, "invalid_amount", "Требуется положительная целая сумма в виде строки в диапазоне int64")
+	case errors.Is(err, storage.ErrIdempotencyKeyRequired):
+		writeError(w, 400, "idempotency_key_required", "Требуется заголовок Idempotency-Key")
+	case errors.Is(err, storage.ErrInvalidIdempotencyKey):
+		writeError(w, 400, "invalid_idempotency_key", "Недопустимый ключ повтора")
+	case errors.Is(err, storage.ErrMatchNotConfirmed):
+		writeError(w, 409, "match_not_confirmed", "Матч не подтверждён")
+	case errors.Is(err, storage.ErrPoolAlreadyExists):
+		writeError(w, 409, "pool_already_exists", "Пул для матча уже существует")
+	case errors.Is(err, storage.ErrPoolClosed):
+		writeError(w, 409, "pool_closed", "Набор пула закрыт")
+	case errors.Is(err, storage.ErrPoolTargetExceeded):
+		writeError(w, 409, "pool_target_exceeded", "Взнос превышает свободный остаток пула")
+	case errors.Is(err, storage.ErrIdempotencyConflict):
+		writeError(w, 409, "idempotency_conflict", "Ключ уже использован с другой суммой")
 	case storage.IsUnavailable(err):
 		unavailable(w, err)
 	default:

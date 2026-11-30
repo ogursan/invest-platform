@@ -287,7 +287,11 @@ class Checks:
                 require(self.events(pid, user) == events, "full event projection " + user)
             require(self.events(pid, "technologist-2") == [e for e in events if e["name"] == "ProblemPublished"],
                     "other technologist received selected solution event")
-            require(self.events(user="investor-1") == [], "investor audit must be empty")
+            own_problem_ids = {x["id"] for x in self.items("/api/problems")
+                               if x["title"].startswith(self.marker)}
+            require(all(e["problem_id"] not in own_problem_ids
+                        for e in self.events(user="investor-1")),
+                    "investor audit leaked this scenario’s problems")
             region_events = self.events(user="region-2")
             require(all(e["problem_id"] != pid for e in region_events), "foreign region event leak")
             all_tech = self.events(user="technologist-2")

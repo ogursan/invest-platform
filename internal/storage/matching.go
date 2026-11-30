@@ -252,11 +252,15 @@ func (s *Store) CreateMatch(ctx context.Context, actor User, problemID, solution
 }
 
 func appendEvent(ctx context.Context, tx *sql.Tx, name, actorID, problemID, at string, payload any) error {
+	return appendPoolEvent(ctx, tx, name, actorID, problemID, nil, at, payload)
+}
+
+func appendPoolEvent(ctx context.Context, tx *sql.Tx, name, actorID, problemID string, poolID *string, at string, payload any) error {
 	body, err := json.Marshal(payload)
 	if err != nil {
 		return err
 	}
-	event := events.Event{ID: newID("event"), Name: name, Version: 1, OccurredAt: at, ActorID: actorID, ProblemID: problemID, Payload: body}
+	event := events.Event{ID: newID("event"), Name: name, Version: 1, OccurredAt: at, ActorID: actorID, ProblemID: problemID, PoolID: poolID, Payload: body}
 	envelope, err := json.Marshal(event)
 	if err != nil {
 		return err

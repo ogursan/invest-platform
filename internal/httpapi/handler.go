@@ -57,7 +57,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	default:
-		if h.serveMatching(w, r) {
+		if h.serveMatching(w, r) || h.serveFunding(w, r) {
 			return
 		}
 		writeError(w, http.StatusNotFound, "not_found", "Маршрут не найден")
