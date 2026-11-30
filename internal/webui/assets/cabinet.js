@@ -140,6 +140,7 @@
     let pending = readPending(name);
     const label = kind === "investments" ? "Внести долю" : "Зафиксировать прибыль";
     const node = form(label, [["amount", "Сумма, минорные единицы", false, pending?.amount || ""]], async (data) => {
+      const epoch = generation;
       if (!pending) {
         if (!/^[1-9][0-9]*$/.test(data.amount) || BigInt(data.amount) > 9223372036854775807n) throw new Error("Введите целую положительную сумму до 9223372036854775807.");
         const next = {key: crypto.randomUUID(), amount: data.amount};
@@ -156,6 +157,32 @@
           if (clearPending(name)) { pending = null; input.readOnly = false; hint.textContent = "Запрос отклонён. Исправьте сумму и повторите."; }
         } else if (error.status === 409 && error.code !== "idempotency_conflict") {
           if (clearPending(name)) { pending = null; input.readOnly = false; hint.textContent = "Запрос отклонён. Обновите данные и проверьте сумму."; }
+        }
+        if (kind === "investments" && !pending && epoch === generation &&
+            (error.code === "pool_target_exceeded" || error.code === "pool_closed" || error.code === "not_found")) {
+          // Only a definite rejection permits replacing the saved financial amount.
+          let remaining = 0n, available = false;
+          try {
+            if (error.code === "pool_target_exceeded") {
+              const current = await api("/api/pools/" + encodeURIComponent(pool.id), actor);
+              remaining = BigInt(current.target_amount) - BigInt(current.funded_amount);
+              available = current.status === "open" && remaining > 0n;
+            }
+          } catch (limitError) {
+            if (epoch !== generation) throw error;
+            if (limitError.status !== 404) {
+              hint.textContent = "Не удалось получить доступную сумму. Обновите данные и проверьте остаток пула.";
+              throw error;
+            }
+          }
+          if (epoch === generation) {
+            input.value = available ? remaining.toString() : "0";
+            input.disabled = !available;
+            node.querySelector('button[type="submit"]').hidden = !available;
+            hint.textContent = available
+              ? "Установлена максимально доступная сумма. Проверьте её и нажмите «Внести долю» ещё раз."
+              : "Пул больше не принимает взносы или недоступен. Обновите данные.";
+          }
         }
         throw error;
       }
