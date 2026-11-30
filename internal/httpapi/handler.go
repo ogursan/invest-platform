@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/ogursan/invest-platform/internal/storage"
+	"github.com/ogursan/invest-platform/internal/webui"
 )
 
 type userKey struct{}
@@ -22,12 +23,16 @@ func CurrentUser(ctx context.Context) (storage.User, bool) {
 
 type Handler struct {
 	store *storage.Store
+	ui    http.Handler
 }
 
-func New(store *storage.Store) http.Handler { return &Handler{store: store} }
+func New(store *storage.Store) http.Handler {
+	return &Handler{store: store, ui: webui.New()}
+}
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	public := r.Method == http.MethodGet && (r.URL.Path == "/healthz" || r.URL.Path == "/api/users" || r.URL.Path == "/")
+	uiPath := r.URL.Path == "/" || r.URL.Path == "/assets/cabinet.js" || r.URL.Path == "/assets/cabinet.css"
+	public := r.Method == http.MethodGet && (r.URL.Path == "/healthz" || r.URL.Path == "/api/users" || uiPath)
 	if !public {
 		id, role := r.Header.Get("X-User-Id"), r.Header.Get("X-Role")
 		if id == "" || role == "" {
@@ -50,7 +55,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		r = r.WithContext(context.WithValue(r.Context(), userKey{}, user))
 	}
 	switch r.URL.Path {
-	case "/healthz", "/api/users", "/api/me":
+	case "/healthz", "/api/users", "/api/me", "/", "/assets/cabinet.js", "/assets/cabinet.css":
 		if r.Method != http.MethodGet {
 			w.Header().Set("Allow", "GET")
 			writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Метод не поддерживается")
@@ -64,6 +69,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch r.URL.Path {
+	case "/", "/assets/cabinet.js", "/assets/cabinet.css":
+		h.ui.ServeHTTP(w, r)
 	case "/healthz":
 		ctx, cancel := context.WithTimeout(r.Context(), time.Second)
 		defer cancel()
