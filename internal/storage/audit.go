@@ -40,36 +40,50 @@ func (s *Store) RecordAudit(ctx context.Context, event events.Event) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.db.ExecContext(ctx, `INSERT INTO audit_events (event_id, name, occurred_at, problem_id, envelope)
-		VALUES (?, ?, ?, ?, ?) ON CONFLICT(event_id) DO NOTHING`, event.ID, event.Name, event.OccurredAt, event.ProblemID, string(envelope))
+	_, err = s.db.ExecContext(ctx, `INSERT INTO audit_events (event_id, name, occurred_at, problem_id, pool_id, envelope)
+		VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(event_id) DO NOTHING`, event.ID, event.Name, event.OccurredAt, event.ProblemID, event.PoolID, string(envelope))
 	return err
 }
 
 func (s *Store) Events(ctx context.Context, actor User, problemID, poolID string) ([]events.Event, error) {
-	// At this stage no pools exist, and investors have no problem visibility.
+	if _, _, err := poolVisibility(actor); err != nil {
+		return nil, err
+	}
 	if poolID != "" {
-		return nil, ErrNotFound
+		if _, err := s.Pool(ctx, actor, poolID); err != nil {
+			return nil, err
+		}
 	}
 	if problemID != "" {
 		if actor.Role == "investor" {
-			return nil, ErrNotFound
-		}
-		if _, err := s.Problem(ctx, actor, problemID); err != nil {
+			visibility, args, _ := poolVisibility(actor)
+			var visible bool
+			err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM pools p JOIN matches m ON m.id = p.match_id WHERE m.problem_id = ? AND `+visibility+")", append([]any{problemID}, args...)...).Scan(&visible)
+			if err != nil {
+				return nil, err
+			}
+			if !visible {
+				return nil, ErrNotFound
+			}
+		} else if _, err := s.Problem(ctx, actor, problemID); err != nil {
 			return nil, err
 		}
 	}
 	result := make([]events.Event, 0)
-	if actor.Role == "investor" {
-		return result, nil
-	}
-	if !canReadProblems(actor) {
-		return nil, ErrForbidden
-	}
 	query := `SELECT a.envelope FROM audit_events a JOIN problems p ON p.id = a.problem_id WHERE 1 = 1`
 	var args []any
 	if problemID != "" {
 		query += " AND a.problem_id = ?"
 		args = append(args, problemID)
+	}
+	if poolID != "" {
+		query += " AND a.pool_id = ?"
+		args = append(args, poolID)
+	}
+	if actor.Role == "investor" {
+		query += ` AND a.name = 'InvestmentAccepted' AND json_extract(a.envelope, '$.actor_id') = ?
+			AND EXISTS (SELECT 1 FROM investments i WHERE i.pool_id = a.pool_id AND i.investor_id = ?)`
+		args = append(args, actor.ID, actor.ID)
 	}
 	if actor.Role == "region" {
 		query += " AND p.region_id = ?"
